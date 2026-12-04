@@ -6,7 +6,8 @@
     "main",
     "bubble",
     "placer",
-    "card"
+    "card",
+    "permhelper"
   ],
   "permissions": [
     "core:default",
@@ -17,6 +18,7 @@
     "autostart:allow-enable",
     "autostart:allow-disable",
     "autostart:allow-is-enabled",
-    "process:allow-restart"
+    "process:allow-restart",
+    "drag:default"
   ]
 }

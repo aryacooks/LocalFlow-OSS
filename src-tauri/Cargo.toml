@@ -44,6 +44,7 @@ sysinfo = "0.32"
 tauri-plugin-single-instance = "2"
 tauri-plugin-updater = "2"
 tauri-plugin-process = "2"
+tauri-plugin-drag = "2.1.1"
 
 # Whisper GPU acceleration: Vulkan on Windows, Metal on macOS.
 [target.'cfg(windows)'.dependencies.whisper-rs]

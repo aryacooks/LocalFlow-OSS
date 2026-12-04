@@ -32,6 +32,7 @@ mod privacy;
 mod media;
 mod longrec;
 mod snippets;
+mod permhelper;
 #[cfg(target_os = "macos")]
 mod systap;
 mod dravidian;
@@ -68,6 +69,7 @@ pub fn run() {
             }
         }))
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_drag::init())
         // Over-the-air updates: checks localflow.aryab.in/downloads/latest.json, and
         // only installs builds signed with LocalFlow's update key (pubkey in tauri.conf.json).
         .plugin(tauri_plugin_updater::Builder::new().build())
@@ -329,6 +331,9 @@ pub fn run() {
             audio::is_recording,
             audio::set_audio_device,
             audio::set_audio_source,
+            permhelper::perm_helper_info,
+            permhelper::show_perm_helper,
+            permhelper::hide_perm_helper,
             audio::system_audio_supported,
             audio::start_level_meter,
             audio::stop_level_meter,

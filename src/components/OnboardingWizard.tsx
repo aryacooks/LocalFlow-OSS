@@ -1,3 +1,4 @@
+import { invoke } from "@tauri-apps/api/core";
 import { useEffect, useMemo, useState } from "react";
 import {
   Mic,
@@ -170,7 +171,13 @@ export default function OnboardingWizard({ onClose }: { onClose: () => void }) {
   const grantAccessibility = async () => {
     setActionError("");
     await requestAccessibilityPermission().catch((error) => setActionError(errorText(error)));
+    openAccessibilityWithHelper();
+  };
+
+  // System Settings on the Accessibility list, plus the floating "drag LocalFlow here" card.
+  const openAccessibilityWithHelper = () => {
     openPrivacySettings("accessibility");
+    if (perms.is_macos) invoke("show_perm_helper", { pane: "accessibility" }).catch(console.error);
   };
 
   const downloadRecommended = async (id: string) => {
@@ -314,7 +321,7 @@ export default function OnboardingWizard({ onClose }: { onClose: () => void }) {
                   <button className="onb-btn-primary" onClick={grantAccessibility}>
                     Grant Accessibility <ArrowRight size={14} />
                   </button>
-                  <button className="onb-btn-ghost" onClick={() => openPrivacySettings("accessibility")}>
+                  <button className="onb-btn-ghost" onClick={openAccessibilityWithHelper}>
                     Open System Settings <ExternalLink size={13} />
                   </button>
                 </div>
@@ -324,7 +331,8 @@ export default function OnboardingWizard({ onClose }: { onClose: () => void }) {
               {!perms.accessibility && (
                 <p className="onb-tip">
                   In System Settings → Privacy &amp; Security → Accessibility, turn the switch
-                  <strong> on for LocalFlow</strong>, then come back here.
+                  <strong> on for LocalFlow</strong>. Not in the list? Drag the LocalFlow card that
+                  appears next to System Settings into it.
                 </p>
               )}
             </StepShell>
