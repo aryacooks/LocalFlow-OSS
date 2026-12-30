@@ -54,11 +54,11 @@ pub fn set_language(pipeline: State<'_, Arc<PipelineState>>, language: String) {
     *pipeline.current_language.lock().unwrap() = language;
 }
 
-/// Parse a stored "en,hi,ta" list into valid Whisper language codes.
+/// Parse a stored "en,hi,ta" list into language codes some model knows.
 pub fn parse_languages(field: &str) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     for code in field.split(',').map(|c| c.trim().to_lowercase()) {
-        if !code.is_empty() && whisper_rs::get_lang_id(&code).is_some() && !out.contains(&code) {
+        if !code.is_empty() && (whisper_rs::get_lang_id(&code).is_some() || crate::tinyasr_engine::knows(&code)) && !out.contains(&code) {
             out.push(code);
         }
     }

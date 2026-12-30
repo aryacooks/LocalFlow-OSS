@@ -1,9 +1,11 @@
-/** Languages Whisper's multilingual model can transcribe (whisper.cpp codes). */
+/** Languages the speech models can transcribe (Whisper's codes, plus Tiny Flow's own). */
 export interface Lang {
   code: string;
   name: string;
   native?: string;
   indian?: boolean;
+  /** Only Tiny Flow has it, not the older multilingual models. */
+  tinyOnly?: boolean;
 }
 
 export const LANGUAGES: Lang[] = [
@@ -19,6 +21,7 @@ export const LANGUAGES: Lang[] = [
   { code: "kn", name: "Kannada", native: "ಕನ್ನಡ", indian: true },
   { code: "ml", name: "Malayalam", native: "മലയാളം", indian: true },
   { code: "pa", name: "Punjabi", native: "ਪੰਜਾਬੀ", indian: true },
+  { code: "or", name: "Odia", native: "ଓଡ଼ିଆ", indian: true, tinyOnly: true },
   { code: "as", name: "Assamese", native: "অসমীয়া", indian: true },
   { code: "ne", name: "Nepali", native: "नेपाली", indian: true },
   { code: "sd", name: "Sindhi", native: "سنڌي", indian: true },
@@ -44,6 +47,7 @@ export const LANGUAGES: Lang[] = [
     ["bo", "Tibetan"], ["tr", "Turkish", "Türkçe"], ["tk", "Turkmen"], ["uk", "Ukrainian"], ["uz", "Uzbek"],
     ["vi", "Vietnamese", "Tiếng Việt"], ["cy", "Welsh"], ["yi", "Yiddish"], ["yo", "Yoruba"],
   ] as [string, string, string?][]).map(([code, name, native]) => ({ code, name, native })),
+  { code: "ky", name: "Kyrgyz", tinyOnly: true },
 ];
 
 export const DEFAULT_LANGUAGES = ["en", "hi"];

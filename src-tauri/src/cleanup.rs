@@ -133,7 +133,12 @@ fn filler_len(toks: &[&str], cores: &[String], kept: &[String], i: usize) -> Opt
 }
 
 /// Drop filler words, keeping every word that is doing real work.
+/// Line by line, so paragraph breaks from the speech engine survive.
 fn strip_fillers(text: &str) -> String {
+    text.split('\n').map(strip_line_fillers).collect::<Vec<_>>().join("\n")
+}
+
+fn strip_line_fillers(text: &str) -> String {
     let toks: Vec<&str> = text.split_whitespace().collect();
     let cores: Vec<String> = toks.iter().map(|t| core_of(t)).collect();
     let mut out: Vec<String> = Vec::with_capacity(toks.len());
@@ -1686,6 +1691,11 @@ mod options_tests {
         ] {
             assert_eq!(run(raw, off), raw);
         }
+    }
+
+    #[test]
+    fn paragraph_breaks_survive_formatting() {
+        assert_eq!(run("Um, the first part.\n\nThe second part", FormatOptions { ai: false, ..FormatOptions::ALL }), "The first part.\n\nThe second part");
     }
 
     #[test]

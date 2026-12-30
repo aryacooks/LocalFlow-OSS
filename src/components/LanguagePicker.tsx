@@ -48,8 +48,8 @@ export default function LanguagePicker() {
   const q = query.trim().toLowerCase();
   const matches = (l: Lang) =>
     !q || l.name.toLowerCase().includes(q) || l.code === q || (l.native ?? "").toLowerCase().includes(q);
-  const indian = useMemo(() => LANGUAGES.filter((l) => l.indian && matches(l)), [q]);
-  const other = useMemo(() => LANGUAGES.filter((l) => !l.indian && matches(l)), [q]);
+  const indian = useMemo(() => LANGUAGES.filter((l) => !l.tinyOnly && l.indian && matches(l)), [q]);
+  const other = useMemo(() => LANGUAGES.filter((l) => !l.tinyOnly && !l.indian && matches(l)), [q]);
 
   const row = (l: Lang) => {
     const on = chosen.includes(l.code);

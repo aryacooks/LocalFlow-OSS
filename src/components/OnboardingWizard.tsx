@@ -37,7 +37,7 @@ import {
   type ModelInfo,
 } from "../lib/ipc";
 import logoWhite from "../assets/brand/logo_white.png";
-import { MODEL_MEMORY_NOTE, MULTILINGUAL_NOTE, recommendationText, recommendedTranscriptionModelId } from "../lib/modelGuidance";
+import { MODEL_MEMORY_NOTE, otherLanguagesText, recommendationText, recommendedTranscriptionModelId } from "../lib/modelGuidance";
 
 /** First-run setup wizard. Walks a new (esp. macOS) user through the two TCC
  *  permissions the app silently needs — Microphone + Accessibility — then a model
@@ -346,7 +346,7 @@ export default function OnboardingWizard({ onClose }: { onClose: () => void }) {
               desc={`${ramGb ? `Your ${deviceWord} has about ${ramGb} GB of RAM. ` : ""}${recommendationText(ramMb, offeredIds)} It runs entirely on your machine.`}
             >
               <p className="onb-tip">{MODEL_MEMORY_NOTE}</p>
-              <p className="onb-tip">{MULTILINGUAL_NOTE}</p>
+              <p className="onb-tip">{otherLanguagesText(offeredIds)}</p>
               <div className="onb-models">
                 {models.map((m) => {
                   const isRec = recommended?.id === m.id;

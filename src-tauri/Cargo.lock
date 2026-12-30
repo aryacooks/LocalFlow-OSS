@@ -2788,6 +2788,7 @@ dependencies = [
  "core-graphics 0.25.0",
  "cpal",
  "enigo",
+ "flate2",
  "futures-util",
  "log",
  "objc",
@@ -2809,6 +2810,7 @@ dependencies = [
  "tauri-plugin-process",
  "tauri-plugin-single-instance",
  "tauri-plugin-updater",
+ "tinyasr",
  "tokio",
  "uuid",
  "whisper-rs",
@@ -5651,6 +5653,10 @@ dependencies = [
  "num-conv",
  "time-core",
 ]
+
+[[package]]
+name = "tinyasr"
+version = "0.1.0"
 
 [[package]]
 name = "tinystr"

@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import { Check, Download, Globe, Languages, Trash2, X } from "lucide-react";
 import LanguagePicker from "../components/LanguagePicker";
+import TinyLanguages from "../components/TinyLanguages";
+import OldModels from "../components/OldModels";
 import { listModels, ModelInfo, setActiveModel, deleteModel, getSetting, setSetting, setRomanize, cancelDownload, getTotalRamMb } from "../lib/ipc";
 import { useAppStore } from "../lib/store";
-import { MULTILINGUAL_NOTE, recommendationText, recommendedTranscriptionModelId } from "../lib/modelGuidance";
+import { TINY_ID, otherLanguagesText, recommendationText, recommendedTranscriptionModelId } from "../lib/modelGuidance";
 
 // Lightweight on/off switch matching the one used on the Settings page.
 function Switch({ checked, onChange }: { checked: boolean; onChange: () => void }) {
@@ -16,6 +18,7 @@ function Switch({ checked, onChange }: { checked: boolean; onChange: () => void 
 
 // Relative scores (0–100) for the Speed / Accuracy meters.
 const MODEL_COMPARISONS: Record<string, { speed: number; accuracy: number }> = {
+  "tinyasr": { speed: 98, accuracy: 66 },
   "base.en": { speed: 96, accuracy: 55 },
   "small.en": { speed: 82, accuracy: 74 },
   "medium.en": { speed: 52, accuracy: 86 },
@@ -52,6 +55,8 @@ export default function ModelsPage() {
   const modelDownloads = useAppStore((s) => s.modelDownloads);
   const startModelDownload = useAppStore((s) => s.startModelDownload);
   const [autoRomanize, setAutoRomanize] = useState(false);
+  // Tiny Flow has a language written in Devanagari, so the romanize switch applies.
+  const [tinyDevanagari, setTinyDevanagari] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
 
   const load = async () => {
@@ -147,7 +152,7 @@ export default function ModelsPage() {
         </div>
         <div className="model-advice-row">
           <span className="model-advice-tag is-multi">Other languages</span>
-          <p>{MULTILINGUAL_NOTE}</p>
+          <p>{otherLanguagesText(offeredIds)}</p>
         </div>
       </section>
 
@@ -209,7 +214,9 @@ export default function ModelsPage() {
                   </div>
                 )}
 
-                {ROMANIZE_CAPABLE.includes(model.id) && model.downloaded && (
+                {model.id === TINY_ID && model.downloaded && <TinyLanguages onDevanagari={setTinyDevanagari} />}
+
+                {(ROMANIZE_CAPABLE.includes(model.id) || (model.id === TINY_ID && tinyDevanagari)) && model.downloaded && (
                   <div
                     style={{
                       display: "flex",
@@ -280,6 +287,7 @@ export default function ModelsPage() {
           );
         })}
       </section>
+      <OldModels activeModel={activeModel} />
     </div>
   );
 }

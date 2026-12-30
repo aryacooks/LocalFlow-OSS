@@ -17,7 +17,13 @@ export function recommendationText(ramMb: number, offeredIds: string[] = []): st
     : "With 24 GB of RAM or more, we recommend Flow Multilingual for higher accuracy and multilingual speech.";
 }
 
-export const MULTILINGUAL_NOTE = "For Hindi, other languages, or mixing them with English, choose Flow Multilingual.";
+export const TINY_ID = "tinyasr";
+
+export function otherLanguagesText(offeredIds: string[] = []): string {
+  return offeredIds.includes(TINY_ID)
+    ? "For Hindi, Telugu, Kannada and dozens of others, choose Tiny Flow and add your language to it."
+    : "For Hindi, other languages, or mixing them with English, choose Flow Multilingual.";
+}
 
 export const MODEL_MEMORY_NOTE =
   "The model loads when you start dictating, while you talk, and stays ready for 30 seconds after so quick follow-ups start instantly. Then it unloads and frees the memory.";

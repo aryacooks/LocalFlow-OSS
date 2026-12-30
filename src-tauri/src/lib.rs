@@ -18,6 +18,7 @@ mod mac_permissions;
 mod notch;
 mod numbers;
 mod parakeet;
+mod tinyasr_engine;
 mod placement;
 mod placer;
 mod pastecard;
@@ -344,6 +345,9 @@ pub fn run() {
             hook::cancel_trigger_capture,
             // Whisper
             whisper::list_models,
+            whisper::list_language_packs,
+            whisper::old_models_size,
+            whisper::delete_old_models,
             whisper::download_model,
             whisper::transcribe_audio,
             whisper::set_active_model,

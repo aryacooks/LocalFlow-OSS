@@ -20,6 +20,8 @@ const DEPS = [
   { name: "Whisper", desc: "Speech models behind Flow Lite, Classic, Plus and Multilingual", license: "MIT", url: "https://github.com/openai/whisper" },
   { name: "Parakeet TDT 0.6B v2", desc: "Speech model behind Flow Swift, by NVIDIA", license: "CC BY 4.0", url: "https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2" },
   { name: "parakeet-rs", desc: "Rust runner for Parakeet models", license: "MIT / Apache-2.0", url: "https://github.com/altunenes/parakeet-rs" },
+  { name: "TinyASR", desc: "Speech engine and models behind Tiny Flow, by Telegram", license: "Apache-2.0", url: "https://github.com/dkaraush/tinyasr" },
+  { name: "Silero VAD", desc: "Finds the speech in a recording, for Tiny Flow", license: "MIT", url: "https://github.com/snakers4/silero-vad" },
   { name: "ONNX Runtime", desc: "Model inference engine", license: "MIT", url: "https://onnxruntime.ai" },
   { name: "Tauri", desc: "Security-focused desktop app runner", license: "Apache-2.0 / MIT", url: "https://tauri.app" },
   { name: "cpal", desc: "Low-level system audio interface", license: "Apache-2.0", url: "https://github.com/RustAudio/cpal" },

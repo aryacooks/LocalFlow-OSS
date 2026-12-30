@@ -26,6 +26,9 @@ whisper-rs = { version = "0.16.0" }
 reqwest = { version = "0.12", features = ["stream"] }
 # NVIDIA Parakeet (English) through ONNX Runtime, as a second speech engine.
 parakeet-rs = "0.4"
+# Telegram's TinyASR ("Tiny Flow"), as a third speech engine. See its Cargo.toml.
+tinyasr = { path = "tinyasr-vendored" }
+flate2 = "1"
 tokio = { version = "1", features = ["full"] }
 futures-util = "0.3"
 rusqlite = { version = "0.32", features = ["bundled"] }
@@ -92,6 +95,10 @@ windows = { version = "0.58", features = [
 ] }
 # Read the Windows microphone-privacy ConsentStore for the permissions wizard.
 winreg = "0.52"
+
+# Speech math is unusably slow unoptimized; build it fast in dev too.
+[profile.dev.package.tinyasr]
+opt-level = 3
 
 [patch.crates-io]
 whisper-rs-sys = { path = "whisper-rs-sys-patched" }

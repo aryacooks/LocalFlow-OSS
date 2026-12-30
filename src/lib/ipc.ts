@@ -22,6 +22,22 @@ export async function listModels() {
   return invoke<ModelInfo[]>("list_models");
 }
 
+/** One of Tiny Flow's language packs. `id` works with the model download/delete calls. */
+export interface LanguagePack { id: string; langs: string[]; size_mb: number; installed: boolean; base: boolean }
+
+export async function listLanguagePacks() {
+  return invoke<LanguagePack[]>("list_language_packs");
+}
+
+/** Bytes used by models that are no longer offered and not in use. */
+export async function oldModelsSize() {
+  return invoke<number>("old_models_size");
+}
+
+export async function deleteOldModels() {
+  return invoke<void>("delete_old_models");
+}
+
 export async function downloadModel(modelId: string) {
   return invoke<string>("download_model", { modelId });
 }

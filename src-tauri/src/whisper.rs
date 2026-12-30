@@ -93,16 +93,20 @@ fn spawn_model_reaper() {
 }
 
 /// Load the speech model in the background as the mic opens, so transcription doesn't
-/// wait for it when you stop. Whisper or Parakeet, whichever is active.
+/// wait for it when you stop, with whichever engine is active.
 pub fn preload(model_path: String) {
     std::thread::Builder::new()
         .name("speech-model-preload".into())
         .spawn(move || {
             let started = Instant::now();
             let res = if crate::parakeet::is_parakeet(&model_path) {
+                crate::tinyasr_engine::unload();
                 crate::parakeet::preload(&model_path)
+            } else if crate::tinyasr_engine::is_tinyasr(&model_path) {
+                crate::tinyasr_engine::preload(&model_path)
             } else {
                 crate::parakeet::unload();
+                crate::tinyasr_engine::unload();
                 context_for(&model_path).map(|_| ())
             };
             match res {
@@ -121,6 +125,7 @@ pub fn touch() {
         }
     }
     crate::parakeet::touch();
+    crate::tinyasr_engine::touch();
 }
 
 /// Fetch the context for `model_path`, loading it only if it isn't already cached.
@@ -397,6 +402,11 @@ pub fn transcribe_with_model(
     allowed: &[String],
     prompt: &str,
 ) -> Result<String, String> {
+    if crate::tinyasr_engine::is_tinyasr(model_path) {
+        let (text, lang) = crate::tinyasr_engine::transcribe(model_path, audio, requested, allowed, prompt)?;
+        return Ok(if lang == "en" { crate::numbers::normalize(&text) } else { text });
+    }
+    crate::tinyasr_engine::unload();
     if crate::parakeet::is_parakeet(model_path) {
         return crate::parakeet::transcribe(model_path, audio)
             .map(|text| crate::numbers::normalize(&text));
@@ -847,14 +857,84 @@ pub struct ModelInfo {
 /// The models offered on this platform. The names shown to users are LocalFlow's own;
 /// the engines and models behind them are credited on the About page.
 pub fn available_models() -> Vec<ModelInfo> {
-    // Apple Silicon: Swift replaces Plus, and Max (compressed) is the top multilingual
-    // option. Elsewhere the second engine is untested, so the original four stay.
+    // Apple Silicon: Swift for English, Tiny for everything else. Whisper models someone
+    // already has keep working (see `retired_models`). Elsewhere the newer engines are
+    // untested, so the original four stay.
     let offered: &[&str] = if cfg!(target_os = "macos") {
-        &["base.en", "small.en", "parakeet-tdt-v2", "large-v3-turbo", "large-v3-q5"]
+        &["parakeet-tdt-v2", "tinyasr"]
     } else {
         &["base.en", "small.en", "medium.en", "large-v3-turbo"]
     };
     all_models().into_iter().filter(|m| offered.contains(&m.id.as_str())).collect()
+}
+
+/// Models no longer offered whose files are still on this computer.
+fn retired_models(models_dir: &std::path::Path) -> Vec<ModelInfo> {
+    let offered: Vec<String> = available_models().into_iter().map(|m| m.id).collect();
+    all_models()
+        .into_iter()
+        .filter(|m| !offered.contains(&m.id) && models_dir.join(&m.filename).exists())
+        .collect()
+}
+
+/// What can be downloaded or deleted by id: a model, or a Tiny Flow language pack
+/// ("pack:hi-mr-ur").
+fn downloadable(id: &str) -> Option<ModelInfo> {
+    if let Some(p) = crate::tinyasr_engine::pack_by_download_id(id) {
+        return Some(ModelInfo {
+            id: id.into(),
+            name: format!("language pack {}", p.id),
+            filename: format!("{}/{}", crate::tinyasr_engine::DIR, p.file()),
+            url: format!("https://huggingface.co/TelegramMessenger/TinyASR/resolve/0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239/models/{}.gz", p.file()),
+            size_mb: p.size_mb,
+            ram_mb: 0,
+            description: String::new(),
+            extras: vec![],
+        });
+    }
+    available_models().into_iter().find(|m| m.id == id)
+}
+
+/// Tiny Flow's language packs: which languages each has, and whether it's installed.
+#[tauri::command]
+pub fn list_language_packs(app: AppHandle) -> Vec<serde_json::Value> {
+    let dir = get_models_dir(&app).unwrap_or_default().join(crate::tinyasr_engine::DIR);
+    crate::tinyasr_engine::PACKS
+        .iter()
+        .enumerate()
+        .map(|(i, p)| {
+            serde_json::json!({
+                "id": format!("pack:{}", p.id),
+                "langs": p.langs,
+                "size_mb": p.size_mb,
+                "installed": dir.join(p.file()).exists(),
+                "base": i == 0,
+            })
+        })
+        .collect()
+}
+
+/// Models no longer offered (and not in use) that still take up space, in bytes.
+#[tauri::command]
+pub fn old_models_size(app: AppHandle) -> u64 {
+    let Ok(dir) = get_models_dir(&app) else { return 0 };
+    let active = get_active_model_filename(&app);
+    retired_models(&dir)
+        .iter()
+        .filter(|m| m.filename != active)
+        .filter_map(|m| fs::metadata(dir.join(&m.filename)).ok())
+        .map(|m| m.len())
+        .sum()
+}
+
+#[tauri::command]
+pub fn delete_old_models(app: AppHandle) -> Result<(), String> {
+    let dir = get_models_dir(&app)?;
+    let active = get_active_model_filename(&app);
+    for m in retired_models(&dir).iter().filter(|m| m.filename != active) {
+        fs::remove_file(dir.join(&m.filename)).map_err(|e| format!("Failed to delete {}: {}", m.name, e))?;
+    }
+    Ok(())
 }
 
 fn all_models() -> Vec<ModelInfo> {
@@ -944,6 +1024,22 @@ fn all_models() -> Vec<ModelInfo> {
             description: "Flow Multilingual Max at full quality. The slowest and largest option.".into(),
             extras: vec![],
         },
+        // Telegram's TinyASR (see tinyasr_engine.rs): a folder of gzipped files,
+        // unzipped as they're saved. The English pack marks it as downloaded.
+        ModelInfo {
+            id: "tinyasr".into(),
+            name: "Tiny Flow".into(),
+            filename: format!("{}/{}", crate::tinyasr_engine::DIR, crate::tinyasr_engine::MAIN),
+            url: "https://huggingface.co/TelegramMessenger/TinyASR/resolve/0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239/models/en-es-it-pt.tzf.gz".into(),
+            size_mb: 39,
+            ram_mb: 150,
+            description: "A tiny download that is quick and light on memory. Starts with English; add Hindi, Telugu, Kannada and many more below. Less accurate than Flow Swift, and best with one language per dictation.".into(),
+            extras: vec![
+                ("https://huggingface.co/TelegramMessenger/TinyASR/resolve/0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239/models/tinypar.tpar.gz".into(), crate::tinyasr_engine::PARA.into()),
+                ("https://huggingface.co/TelegramMessenger/TinyASR/resolve/0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239/models/silero_vad.onnx.gz".into(), crate::tinyasr_engine::VAD.into()),
+                ("https://huggingface.co/TelegramMessenger/TinyASR/resolve/0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239/models/tinylid.bin.gz".into(), crate::tinyasr_engine::LID.into()),
+            ],
+        },
     ]
 }
 
@@ -957,10 +1053,20 @@ pub fn get_models_dir(app: &AppHandle) -> Result<PathBuf, String> {
     Ok(path)
 }
 
+/// Used until a model is picked: the old default where it's there, else the first offered.
+fn default_model_filename(app: &AppHandle) -> String {
+    const OLD_DEFAULT: &str = "ggml-small.en-q5_1.bin";
+    let has_old = get_models_dir(app).is_ok_and(|d| d.join(OLD_DEFAULT).exists());
+    if cfg!(target_os = "macos") && !has_old {
+        return format!("{}/{}", crate::parakeet::DIR, crate::parakeet::ENCODER);
+    }
+    OLD_DEFAULT.to_string()
+}
+
 pub fn get_active_model_filename(app: &AppHandle) -> String {
     let mut settings_path = match app.path().app_data_dir() {
         Ok(p) => p,
-        Err(_) => return "ggml-small.en-q5_1.bin".to_string(),
+        Err(_) => return default_model_filename(app),
     };
     settings_path.push("settings.json");
 
@@ -969,10 +1075,10 @@ pub fn get_active_model_filename(app: &AppHandle) -> String {
         let val: serde_json::Value = serde_json::from_str(&content).unwrap_or_default();
         val["active_model"]
             .as_str()
-            .unwrap_or("ggml-small.en-q5_1.bin")
-            .to_string()
+            .map(str::to_string)
+            .unwrap_or_else(|| default_model_filename(app))
     } else {
-        "ggml-small.en-q5_1.bin".to_string()
+        default_model_filename(app)
     }
 }
 
@@ -984,9 +1090,11 @@ pub fn get_active_model_path(app: &AppHandle) -> Result<PathBuf, String> {
 
 #[tauri::command]
 pub fn list_models(app: AppHandle) -> Vec<serde_json::Value> {
-    let models = available_models();
+    let mut models = available_models();
     let models_dir = get_models_dir(&app).unwrap_or_default();
     let active_filename = get_active_model_filename(&app);
+    // Someone still using a model we stopped offering keeps seeing it until they switch.
+    models.extend(retired_models(&models_dir).into_iter().filter(|m| m.filename == active_filename));
 
     models
         .iter()
@@ -1014,14 +1122,16 @@ pub fn list_models(app: AppHandle) -> Vec<serde_json::Value> {
         .collect()
 }
 
+fn gunzip(from: impl std::io::Read) -> Result<Vec<u8>, String> {
+    let mut out = Vec::new();
+    std::io::Read::read_to_end(&mut flate2::read::GzDecoder::new(from), &mut out)
+        .map_err(|e| format!("Failed to unpack the model: {e}"))?;
+    Ok(out)
+}
+
 #[tauri::command]
 pub async fn download_model(app: AppHandle, model_id: String) -> Result<String, String> {
-    let models = available_models();
-    let model = models
-        .iter()
-        .find(|m| m.id == model_id)
-        .ok_or_else(|| format!("Unknown model: {}", model_id))?
-        .clone();
+    let model = downloadable(&model_id).ok_or_else(|| format!("Unknown model: {}", model_id))?;
 
     let models_dir = get_models_dir(&app)?;
     let dest_path = models_dir.join(&model.filename);
@@ -1040,6 +1150,7 @@ pub async fn download_model(app: AppHandle, model_id: String) -> Result<String, 
             return Err(format!("Download failed: HTTP {} for {}", resp.status().as_u16(), url));
         }
         let bytes = resp.bytes().await.map_err(|e| format!("Download failed: {}", e))?;
+        let bytes = if url.ends_with(".gz") { gunzip(&bytes[..])? } else { bytes.to_vec() };
         fs::write(model_dir.join(name), &bytes).map_err(|e| format!("Failed to save {}: {}", name, e))?;
     }
 
@@ -1125,6 +1236,14 @@ pub async fn download_model(app: AppHandle, model_id: String) -> Result<String, 
         format!("Failed to sync file: {}", e)
     })?;
     drop(file);
+
+    if model.url.ends_with(".gz") {
+        let unzipped = fs::File::open(&tmp_path).map_err(|e| e.to_string()).and_then(gunzip);
+        if let Err(e) = unzipped.and_then(|b| fs::write(&tmp_path, b).map_err(|e| e.to_string())) {
+            let _ = fs::remove_file(&tmp_path);
+            return Err(e);
+        }
+    }
 
     if let Err(e) = fs::rename(&tmp_path, &dest_path) {
         let _ = fs::remove_file(&tmp_path);
@@ -1237,11 +1356,7 @@ pub fn set_active_model(app: AppHandle, filename: String) -> Result<(), String> 
 
 #[tauri::command]
 pub fn delete_model(app: AppHandle, model_id: String) -> Result<(), String> {
-    let models = available_models();
-    let model = models
-        .iter()
-        .find(|m| m.id == model_id)
-        .ok_or_else(|| format!("Unknown model: {}", model_id))?;
+    let model = downloadable(&model_id).ok_or_else(|| format!("Unknown model: {}", model_id))?;
 
     let models_dir = get_models_dir(&app)?;
     let dest_path = models_dir.join(&model.filename);
@@ -1251,10 +1366,20 @@ pub fn delete_model(app: AppHandle, model_id: String) -> Result<(), String> {
         for (_, name) in &model.extras {
             let _ = fs::remove_file(dest_path.with_file_name(name));
         }
+        if model.id == "tinyasr" {
+            // Its language packs go with it.
+            for p in crate::tinyasr_engine::PACKS {
+                let _ = fs::remove_file(dest_path.with_file_name(p.file()));
+            }
+        }
+        if model_id.starts_with("pack:") {
+            crate::tinyasr_engine::unload();
+        }
         if !model.extras.is_empty() {
             // Only goes if empty, i.e. it held nothing but this model.
             let _ = dest_path.parent().map(fs::remove_dir);
             crate::parakeet::unload();
+            crate::tinyasr_engine::unload();
         }
         // The cache is keyed by path, which cannot tell a re-downloaded file from the
         // one just deleted. Drop it so the next dictation loads from disk again.
@@ -1270,7 +1395,7 @@ pub fn delete_model(app: AppHandle, model_id: String) -> Result<(), String> {
         let mut val: serde_json::Value = serde_json::from_str(&content).unwrap_or_default();
         if let Some(active) = val["active_model"].as_str() {
             if active == model.filename {
-                val["active_model"] = serde_json::json!("ggml-small.en-q5_1.bin");
+                val["active_model"] = serde_json::json!(default_model_filename(&app));
                 let _ = fs::write(&settings_path, serde_json::to_string_pretty(&val).unwrap());
             }
         }
